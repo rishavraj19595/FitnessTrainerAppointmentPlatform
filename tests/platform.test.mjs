@@ -231,5 +231,38 @@ test("FitPulse Platform Core Engine Test Suite", async (t) => {
     assert.strictEqual(newTrainer.hourlyRate, 2500);
     assert.strictEqual(newTrainer.specializations.length, 3);
   });
+
+  // Test 12: Dynamic Time-based Greeting Logic (Morning, Afternoon, Evening)
+  await t.test("12. Time Greetings - Accurate Indian Standard Time Wish Salutations", async () => {
+    const { getTimeSalutation, formatGreeting } = await import("../lib/utils.js");
+
+    // Helper to generate a date representing specific IST hours
+    // IST is UTC + 5:30. So UTC time = IST time - 5.5 hours
+    const createISTDate = (istHour, istMinute = 0) => {
+      // 2026-06-15 at istHour:istMinute IST
+      // 08:00 IST is 02:30 UTC
+      const d = new Date(Date.UTC(2026, 5, 15, 0, 0, 0));
+      // Set UTC timestamp matching the desired IST time
+      const utcMs = Date.UTC(2026, 5, 15, istHour, istMinute) - (5.5 * 60 * 60 * 1000);
+      return new Date(utcMs);
+    };
+
+    // Morning tests (4:00 AM - 11:59 AM)
+    assert.strictEqual(getTimeSalutation(createISTDate(4, 0)), "Good morning", "4:00 AM IST must be Good morning");
+    assert.strictEqual(getTimeSalutation(createISTDate(8, 30)), "Good morning", "8:30 AM IST must be Good morning");
+    assert.strictEqual(getTimeSalutation(createISTDate(11, 59)), "Good morning", "11:59 AM IST must be Good morning");
+
+    // Afternoon tests (12:00 PM - 4:59 PM)
+    assert.strictEqual(getTimeSalutation(createISTDate(12, 0)), "Good afternoon", "12:00 PM IST must be Good afternoon");
+    assert.strictEqual(getTimeSalutation(createISTDate(14, 30)), "Good afternoon", "2:30 PM IST must be Good afternoon");
+    assert.strictEqual(getTimeSalutation(createISTDate(16, 59)), "Good afternoon", "4:59 PM IST must be Good afternoon");
+
+    // Evening tests (5:00 PM - 3:59 AM)
+    assert.strictEqual(getTimeSalutation(createISTDate(17, 0)), "Good evening", "5:00 PM IST must be Good evening");
+    assert.strictEqual(getTimeSalutation(createISTDate(20, 0)), "Good evening", "8:00 PM IST must be Good evening");
+    assert.strictEqual(getTimeSalutation(createISTDate(23, 59)), "Good evening", "11:59 PM IST must be Good evening");
+    assert.strictEqual(getTimeSalutation(createISTDate(1, 0)), "Good evening", "1:00 AM IST must be Good evening");
+    assert.strictEqual(getTimeSalutation(createISTDate(3, 59)), "Good evening", "3:59 AM IST must be Good evening");
+  });
 });
 

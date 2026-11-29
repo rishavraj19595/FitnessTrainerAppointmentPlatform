@@ -6,6 +6,7 @@ import { useSession, signOut } from "next-auth/react";
 import { Dumbbell, Menu, X, LogOut, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { GreetingText } from "@/components/ui/GreetingText";
 
 export function Navbar() {
   const { data: session } = useSession();
@@ -16,21 +17,6 @@ export function Navbar() {
     if (session.user.role === "trainer") return "/trainer/dashboard";
     if (session.user.role === "admin") return "/admin/dashboard";
     return "/trainee/dashboard";
-  };
-
-  const getGreeting = () => {
-    if (!session?.user?.name) return "";
-    const hour = new Date().getHours();
-    let salutation = "Good evening";
-    if (hour >= 4 && hour < 12) {
-      salutation = "Good morning";
-    } else if (hour >= 12 && hour < 17) {
-      salutation = "Good afternoon";
-    } else {
-      salutation = "Good evening";
-    }
-    const coachPrefix = session.user.role === "trainer" ? "Coach " : "";
-    return `${salutation}, ${coachPrefix}${session.user.name}`;
   };
 
   return (
@@ -55,7 +41,11 @@ export function Navbar() {
         {session ? (
           <div className="hidden md:flex items-center space-x-2 text-sm font-semibold text-zinc-200">
             <span className="text-base">👋</span>
-            <span className="font-bold tracking-tight text-white">{getGreeting()}</span>
+            <GreetingText
+              name={session.user.name}
+              role={session.user.role}
+              className="font-bold tracking-tight text-white"
+            />
           </div>
         ) : (
           <nav className="hidden md:flex items-center space-x-8 text-xs font-semibold text-zinc-300">
@@ -125,8 +115,9 @@ export function Navbar() {
       {mobileMenuOpen && (
         <div className="md:hidden bg-zinc-950 border-b border-zinc-800 px-4 pt-2 pb-6 space-y-3">
           {session ? (
-            <div className="py-2 text-sm font-bold text-white border-b border-zinc-800">
-              👋 {getGreeting()}
+            <div className="py-2 text-sm font-bold text-white border-b border-zinc-800 flex items-center space-x-1.5">
+              <span>👋</span>
+              <GreetingText name={session.user.name} role={session.user.role} />
             </div>
           ) : (
             <>

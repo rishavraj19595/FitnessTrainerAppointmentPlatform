@@ -7,6 +7,7 @@ import { dbService } from "@/lib/db";
 import { StatCard, Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { GreetingText } from "@/components/ui/GreetingText";
 import { formatINR, formatDateIST } from "@/lib/utils";
 import {
   Users,
@@ -37,17 +38,6 @@ export default async function TrainerDashboardPage() {
   const upcomingBookings = bookings.filter((b) => b.status === "CONFIRMED");
   const completedSessions = attendance.filter((a) => a.status === "PRESENT").length;
 
-  const hour = new Date().getHours();
-  let salutation = "Good evening";
-  if (hour >= 4 && hour < 12) {
-    salutation = "Good morning";
-  } else if (hour >= 12 && hour < 17) {
-    salutation = "Good afternoon";
-  } else {
-    salutation = "Good evening";
-  }
-  const greeting = `${salutation}, Coach ${session.user.name}`;
-
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -57,7 +47,7 @@ export default async function TrainerDashboardPage() {
             Trainer Command Center • Indian Gym Coaching
           </span>
           <h1 className="text-2xl sm:text-3xl font-black text-black tracking-tight mt-0.5">
-            {greeting}
+            <GreetingText name={session.user.name} role={session.user.role} />
           </h1>
           <p className="text-xs text-zinc-600 mt-1">
             Status: <span className="font-bold text-emerald-600">Verified & Active</span> • Consultation Rate: <span className="font-bold text-black">{formatINR(trainerProfile?.hourlyRate || 2500)} / hr</span>

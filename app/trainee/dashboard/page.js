@@ -7,6 +7,7 @@ import { dbService } from "@/lib/db";
 import { StatCard, Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { GreetingText } from "@/components/ui/GreetingText";
 import { formatINR, formatDateIST } from "@/lib/utils";
 import {
   CalendarCheck,
@@ -48,17 +49,6 @@ export default async function TraineeDashboardPage() {
   const upcomingBookings = bookings.filter((b) => b.status === "CONFIRMED");
   const activeDiet = dietCharts[0] || null;
 
-  const hour = new Date().getHours();
-  let salutation = "Good evening";
-  if (hour >= 4 && hour < 12) {
-    salutation = "Good morning";
-  } else if (hour >= 12 && hour < 17) {
-    salutation = "Good afternoon";
-  } else {
-    salutation = "Good evening";
-  }
-  const greeting = `${salutation}, ${session.user.name}`;
-
   return (
     <div className="space-y-8">
       {/* Welcome Header */}
@@ -68,7 +58,7 @@ export default async function TraineeDashboardPage() {
             Trainee Dashboard • Indian Gym & Fitness
           </span>
           <h1 className="text-2xl sm:text-3xl font-black text-black tracking-tight mt-0.5">
-            {greeting}
+            <GreetingText name={session.user.name} role={session.user.role} />
           </h1>
           <p className="text-xs text-zinc-600 mt-1">
             Goal: <span className="font-semibold text-black">{traineeUser?.fitnessGoal || "Fat Loss & Muscle Building"}</span> • Diet: <span className="font-semibold text-black">{traineeUser?.dietaryPreference || "Vegetarian"}</span>

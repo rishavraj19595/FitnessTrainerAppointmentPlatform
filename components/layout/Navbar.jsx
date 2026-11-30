@@ -1,16 +1,85 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
-import { Dumbbell, Menu, X, LogOut, LayoutDashboard } from "lucide-react";
+import { Dumbbell, Menu, X, LogOut, LayoutDashboard, Bell, CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { GreetingText } from "@/components/ui/GreetingText";
 
 export function Navbar() {
   const { data: session } = useSession();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const notifRef = useRef(null);
+
+  const fetchNotifications = async () => {
+    if (!session?.user?.id) return;
+    try {
+      const res = await fetch("/api/notifications");
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(data.notifications || []);
+        setUnreadCount(data.unreadCount || 0);
+      }
+    } catch (e) {}
+  };
+
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 15000);
+    return () => clearInterval(interval);
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  const handleMarkRead = async (notif) => {
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notifId: notif.id }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(data.notifications || []);
+        setUnreadCount(data.unreadCount || 0);
+      }
+    } catch (e) {}
+    setNotifOpen(false);
+    if (notif.link) {
+      router.push(notif.link);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markAll: true }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(data.notifications || []);
+        setUnreadCount(0);
+      }
+    } catch (e) {}
+  };
 
   const getDashboardLink = () => {
     if (!session) return "/login";
@@ -65,6 +134,76 @@ export function Navbar() {
         <div className="hidden md:flex items-center space-x-3">
           {session ? (
             <div className="flex items-center space-x-3">
+              {/* Notifications Bell Dropdown */}
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotifOpen(!notifOpen);
+                    if (!notifOpen) fetchNotifications();
+                  }}
+                  title="Notifications & Trainer Updates"
+                  className="relative p-2 text-zinc-300 hover:text-white hover:bg-zinc-900 rounded-lg transition-colors"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-1 rounded-full bg-emerald-500 text-black text-[9px] font-black flex items-center justify-center">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 bg-white text-black rounded-xl border border-zinc-200 shadow-2xl overflow-hidden z-50">
+                    <div className="px-3.5 py-2.5 bg-zinc-950 text-white flex items-center justify-between">
+                      <span className="text-xs font-bold">Notifications & Updates</span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleMarkAllRead}
+                          className="text-[10px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1"
+                        >
+                          <CheckCheck className="h-3 w-3" /> Mark all read
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-80 overflow-y-auto divide-y divide-zinc-100">
+                      {notifications.length === 0 ? (
+                        <p className="text-xs text-zinc-500 text-center py-6">
+                          No notifications yet.
+                        </p>
+                      ) : (
+                        notifications.slice(0, 12).map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => handleMarkRead(n)}
+                            className={`w-full text-left px-3.5 py-2.5 hover:bg-zinc-50 transition-colors flex flex-col gap-0.5 ${
+                              !n.isRead ? "bg-emerald-50/40" : "bg-white"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold text-black truncate">
+                                {n.title}
+                              </span>
+                              {!n.isRead && (
+                                <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-[11px] text-zinc-600 line-clamp-2">
+                              {n.message}
+                            </p>
+                            <span className="text-[9px] text-zinc-400 font-semibold">
+                              From: {n.senderName || "FitPulse"}
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <Link href={getDashboardLink()}>
                 <Button size="sm" className="bg-white text-black hover:bg-zinc-200 text-xs font-bold gap-1.5 h-8">
                   <LayoutDashboard className="h-3.5 w-3.5" />

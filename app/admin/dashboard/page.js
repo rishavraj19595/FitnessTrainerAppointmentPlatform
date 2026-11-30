@@ -97,7 +97,7 @@ export default async function AdminDashboardPage() {
           </h2>
           <span className="text-xs text-zinc-500">Gross Monthly GMV</span>
         </div>
-        <RevenueBarChart />
+        <RevenueBarChart data={stats.monthlyRevenue} />
       </Card>
 
       {/* 2-Column: Recent Bookings & Registered Users */}

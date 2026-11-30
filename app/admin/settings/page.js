@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Settings, ShieldCheck, CheckCircle2 } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -12,10 +12,50 @@ export default function AdminSettingsPage() {
   const [cancellationHours, setCancellationHours] = useState(12);
   const [supportEmail, setSupportEmail] = useState("support@fitpulse.in");
   const [supportPhone, setSupportPhone] = useState("+91 98765 43210");
+  const [saving, setSaving] = useState(false);
 
-  const handleSave = (e) => {
+  useEffect(() => {
+    const loadSettings = async () => {
+      try {
+        const res = await fetch("/api/admin/settings");
+        if (res.ok) {
+          const data = await res.json();
+          if (data.settings) {
+            setCommission(Number(data.settings.commissionPercent ?? 15));
+            setCancellationHours(Number(data.settings.cancellationHours ?? 12));
+            if (data.settings.supportEmail) setSupportEmail(data.settings.supportEmail);
+            if (data.settings.supportPhone) setSupportPhone(data.settings.supportPhone);
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    loadSettings();
+  }, []);
+
+  const handleSave = async (e) => {
     e.preventDefault();
-    toast.success("Platform settings updated successfully!");
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          commissionPercent: commission,
+          cancellationHours,
+          supportPhone,
+          supportEmail,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update settings");
+      toast.success("Platform settings saved to database!");
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -103,8 +143,8 @@ export default function AdminSettingsPage() {
             </Badge>
           </div>
 
-          <Button type="submit" className="bg-black text-white hover:bg-zinc-800 text-xs font-bold h-9 px-6">
-            Save Platform Settings
+          <Button type="submit" disabled={saving} className="bg-black text-white hover:bg-zinc-800 text-xs font-bold h-9 px-6">
+            {saving ? "Saving Settings..." : "Save Platform Settings"}
           </Button>
         </form>
       </Card>

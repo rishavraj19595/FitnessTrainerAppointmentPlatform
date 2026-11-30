@@ -19,7 +19,10 @@ export default async function TraineePaymentsPage() {
   const payments = await dbService.getPayments({ userId: session.user.id });
   const totalSpent = payments
     .filter((p) => p.status === "SUCCESS")
-    .reduce((sum, p) => sum + p.amount, 0);
+    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const totalRefunded = payments
+    .filter((p) => p.status === "REFUNDED" || p.type === "REFUND")
+    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -32,11 +35,21 @@ export default async function TraineePaymentsPage() {
             Official Indian GST-compliant receipts and Razorpay payment history.
           </p>
         </div>
-        <div className="p-3 bg-white border border-zinc-200 rounded-xl text-xs">
-          <span className="text-zinc-500">Total Invested in Fitness: </span>
-          <span className="font-black text-black text-sm ml-1">
-            {formatINR(totalSpent)}
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="p-3 bg-white border border-zinc-200 rounded-xl text-xs">
+            <span className="text-zinc-500">Total Invested in Fitness: </span>
+            <span className="font-black text-black text-sm ml-1">
+              {formatINR(totalSpent)}
+            </span>
+          </div>
+          {totalRefunded > 0 && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs">
+              <span className="text-emerald-700">Total Refunded: </span>
+              <span className="font-black text-emerald-900 text-sm ml-1">
+                {formatINR(totalRefunded)}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -79,12 +92,18 @@ export default async function TraineePaymentsPage() {
                       {p.razorpayPaymentId || p.razorpayOrderId}
                     </td>
                     <td className="py-3.5 px-4 font-black text-black text-sm">
-                      {formatINR(p.amount)}
+                      {p.status === "REFUNDED" ? `+${formatINR(p.amount)}` : formatINR(p.amount)}
                     </td>
                     <td className="py-3.5 px-4">
-                      <Badge variant="success" className="gap-1">
-                        <CheckCircle2 className="h-3 w-3" /> Paid
-                      </Badge>
+                      {p.status === "REFUNDED" ? (
+                        <Badge variant="warning" className="gap-1 bg-amber-100 text-amber-800 border-amber-200">
+                          Refunded
+                        </Badge>
+                      ) : (
+                        <Badge variant="success" className="gap-1">
+                          <CheckCircle2 className="h-3 w-3" /> Paid
+                        </Badge>
+                      )}
                     </td>
                   </tr>
                 ))}

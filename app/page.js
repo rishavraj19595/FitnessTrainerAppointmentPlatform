@@ -21,7 +21,16 @@ export const revalidate = 0;
 
 export default async function HomePage() {
   const trainers = await dbService.getTrainers({ verifiedOnly: true });
-  const packages = await dbService.getWorkoutPlans();
+  const sessionPackages = await dbService.getSessionPackages();
+  const workoutPlans = await dbService.getWorkoutPlans({ activeOnly: true });
+  const combined = [...(workoutPlans || []), ...(sessionPackages || [])];
+  const seenTitles = new Set();
+  const packages = combined.filter((p) => {
+    const key = (p.title || p.id || "").toLowerCase().trim();
+    if (!key || seenTitles.has(key)) return false;
+    seenTitles.add(key);
+    return true;
+  });
 
   return (
     <div className="flex-1 flex flex-col bg-white">
@@ -211,7 +220,7 @@ export default async function HomePage() {
                 <div className="space-y-4">
                   <div>
                     <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
-                      {pkg.category}
+                      {pkg.category || pkg.difficulty || "Training Package"}
                     </span>
                     <h3 className="text-lg font-black text-black mt-1">{pkg.title}</h3>
                     <p className="text-xs text-zinc-600 mt-1 line-clamp-2">
@@ -220,18 +229,27 @@ export default async function HomePage() {
                   </div>
 
                   <div className="py-2 border-y border-zinc-100 flex items-center justify-between text-xs text-zinc-700 font-semibold">
-                    <span>{pkg.durationWeeks} Weeks</span>
+                    <span>{pkg.durationWeeks || Math.round((pkg.validityDays || 30) / 7)} Weeks</span>
                     <span>•</span>
-                    <span>{pkg.sessionCount} Sessions</span>
+                    <span>{pkg.sessionCount || 4} Sessions</span>
                   </div>
 
                   <ul className="space-y-2 text-xs text-zinc-600">
-                    {pkg.benefits.slice(0, 3).map((benefit, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-black shrink-0 mt-0.5" />
-                        <span>{benefit}</span>
-                      </li>
-                    ))}
+                    {(Array.isArray(pkg.benefits)
+                      ? pkg.benefits
+                      : Array.isArray(pkg.features)
+                      ? pkg.features
+                      : Array.isArray(pkg.exercises)
+                      ? pkg.exercises.map((e) => e.name)
+                      : ["Personalized 1-on-1 Coaching", "Custom Diet Chart", "Weekly Progress Tracking"]
+                    )
+                      .slice(0, 3)
+                      .map((benefit, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-black shrink-0 mt-0.5" />
+                          <span>{benefit}</span>
+                        </li>
+                      ))}
                   </ul>
                 </div>
 
@@ -239,7 +257,7 @@ export default async function HomePage() {
                   <div className="flex items-baseline justify-between">
                     <span className="text-xs text-zinc-500">Package Fee:</span>
                     <span className="text-xl font-black text-black">
-                      {formatINR(pkg.price)}
+                      {formatINR(pkg.priceINR || pkg.price || 4999)}
                     </span>
                   </div>
                   <Link href="/trainee/trainers" className="block">

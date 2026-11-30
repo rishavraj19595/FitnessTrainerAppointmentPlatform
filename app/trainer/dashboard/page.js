@@ -8,6 +8,7 @@ import { StatCard, Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { GreetingText } from "@/components/ui/GreetingText";
+import { TrainerSessionDayButton } from "@/components/features/TrainerSessionDayButton";
 import { formatINR, formatDateIST } from "@/lib/utils";
 import {
   Users,
@@ -141,15 +142,26 @@ export default async function TrainerDashboardPage() {
                         <Clock className="h-3 w-3" />
                         {formatDateIST(b.date)} at {b.startTime} IST
                       </p>
+                      <p className="text-[11px] font-semibold text-zinc-700">
+                        Progress: <strong className="text-black">{b.completedDays || 0}/{b.totalDays || 15} days</strong> ({b.completionPercent || 0}%) • <span className="text-emerald-700">{b.remainingDays ?? 15} available</span>
+                      </p>
                     </div>
 
-                    <div className="text-right space-y-1.5">
+                    <div className="text-right space-y-1.5 flex flex-col items-end">
                       <p className="font-black text-sm text-black">{formatINR(b.amount)}</p>
-                      <Link href="/trainer/attendance">
-                        <Button size="sm" variant="outline" className="text-[10px] h-7 font-bold">
-                          Mark Attendance
-                        </Button>
-                      </Link>
+                      <div className="flex items-center gap-1.5">
+                        <TrainerSessionDayButton
+                          bookingId={b.id}
+                          completedDays={b.completedDays || 0}
+                          totalDays={b.totalDays || 15}
+                          status={b.status}
+                        />
+                        <Link href="/trainer/attendance">
+                          <Button size="sm" variant="outline" className="text-[10px] h-7 font-bold">
+                            Attendance
+                          </Button>
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 ))}

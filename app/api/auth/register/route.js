@@ -23,11 +23,14 @@ export async function POST(req) {
     const assignedRole = role === "trainer" ? "trainer" : "trainee";
 
     const newUser = await dbService.createUser({
-      name,
-      email,
+      ...body,
+      name: name.trim(),
+      email: email.trim(),
       password,
       role: assignedRole,
       phone: phone || "",
+      currentWeightKg: body.currentWeightKg ?? body.weightKg,
+      weightKg: body.weightKg ?? body.currentWeightKg,
     });
 
     return NextResponse.json(
@@ -38,6 +41,8 @@ export async function POST(req) {
           name: newUser.name,
           email: newUser.email,
           role: newUser.role,
+          bloodGroup: newUser.bloodGroup,
+          bmi: newUser.bmi,
         },
       },
       { status: 201 }

@@ -264,5 +264,70 @@ test("FitPulse Platform Core Engine Test Suite", async (t) => {
     assert.strictEqual(getTimeSalutation(createISTDate(1, 0)), "Good evening", "1:00 AM IST must be Good evening");
     assert.strictEqual(getTimeSalutation(createISTDate(3, 59)), "Good evening", "3:59 AM IST must be Good evening");
   });
+
+  // Test 13: Mid-Session 15-Day Progress & < 50% Cancellation Refund Rule
+  await t.test("13. Mid-Session Cancellation - Prorated Refund Before 50% Completion", async () => {
+    const { calculateSessionCancellationRefund } = await import("../lib/utils.js");
+
+    // Case A: ₹2,500 for 15 days, 0 days completed (0% < 50%) -> full ₹2,500 refund
+    const day0 = calculateSessionCancellationRefund({ amount: 2500, totalDays: 15, completedDays: 0 });
+    assert.strictEqual(day0.isCancellable, true);
+    assert.strictEqual(day0.remainingDays, 15);
+    assert.strictEqual(day0.refundAmount, 2500);
+
+    // Case B: ₹2,500 for 15 days, 5 days completed (33.3% < 50%) -> ₹1,667 refund (10 days left)
+    const day5 = calculateSessionCancellationRefund({ amount: 2500, totalDays: 15, completedDays: 5 });
+    assert.strictEqual(day5.isCancellable, true);
+    assert.strictEqual(day5.completionPercent, 33.3);
+    assert.strictEqual(day5.remainingDays, 10);
+    assert.strictEqual(day5.refundAmount, 1667);
+
+    // Case C: Premature COMPLETED status while only 1/15 days (6.7% < 50%) completed must remain cancellable
+    const day1Partial = calculateSessionCancellationRefund({
+      amount: 2500,
+      totalDays: 15,
+      completedDays: 1,
+      status: "COMPLETED",
+    });
+    assert.strictEqual(day1Partial.isCancellable, true);
+    assert.strictEqual(day1Partial.remainingDays, 14);
+    assert.strictEqual(day1Partial.refundAmount, 2333);
+
+    // Case D: ₹2,500 for 15 days, 8 days completed (53.3% >= 50%) -> BLOCKED, ₹0 refund
+    const day8 = calculateSessionCancellationRefund({ amount: 2500, totalDays: 15, completedDays: 8 });
+    assert.strictEqual(day8.isCancellable, false);
+    assert.strictEqual(day8.completionPercent, 53.3);
+    assert.strictEqual(day8.remainingDays, 7);
+    assert.strictEqual(day8.refundAmount, 0);
+  });
+
+  // Test 14: Trainer Slot Availability & Double-Booking Exclusion
+  await t.test("14. Trainer Slot Availability - Available (Green) vs Blocked/Booked (Red)", async () => {
+    const { evaluateTrainerSlots } = await import("../lib/utils.js");
+
+    const evaluated = evaluateTrainerSlots(
+      ["06:00 AM", "07:00 AM", "05:00 PM"],
+      ["07:00 AM"]
+    );
+
+    const slot6am = evaluated.find((s) => s.slot === "06:00 AM");
+    const slot7am = evaluated.find((s) => s.slot === "07:00 AM");
+    const slot9am = evaluated.find((s) => s.slot === "09:00 AM");
+    const slot5pm = evaluated.find((s) => s.slot === "05:00 PM");
+
+    assert.strictEqual(slot6am.available, true);
+    assert.strictEqual(slot6am.statusLabel, "Available");
+
+    assert.strictEqual(slot7am.available, false);
+    assert.strictEqual(slot7am.isBooked, true);
+    assert.strictEqual(slot7am.statusLabel, "Booked");
+
+    assert.strictEqual(slot9am.available, false);
+    assert.strictEqual(slot9am.isTrainerEnabled, false);
+    assert.strictEqual(slot9am.statusLabel, "Unavailable");
+
+    assert.strictEqual(slot5pm.available, true);
+    assert.strictEqual(slot5pm.statusLabel, "Available");
+  });
 });
 

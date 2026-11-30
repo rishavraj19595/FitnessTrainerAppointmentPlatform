@@ -37,7 +37,7 @@ export default async function AdminAnalyticsPage() {
           </h2>
           <span className="text-xs text-zinc-500">FY 2026 Platform Growth</span>
         </div>
-        <RevenueBarChart />
+        <RevenueBarChart data={stats.monthlyRevenue} />
       </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

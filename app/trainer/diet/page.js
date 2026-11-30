@@ -62,7 +62,7 @@ export default function TrainerDietPage() {
       setTrainees(tData.trainees || []);
       setCharts(dData.charts || []);
       if (tData.trainees?.length > 0) {
-        setSelectedTrainee(tData.trainees[0].userId);
+        setSelectedTrainee(tData.trainees[0].id || tData.trainees[0].userId);
       }
     } catch (err) {
       toast.error("Failed to load diet plans");
@@ -165,7 +165,7 @@ export default function TrainerDietPage() {
                 className="w-full px-3 py-2 border border-zinc-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-black font-semibold"
               >
                 {trainees.map((t) => (
-                  <option key={t.id} value={t.userId}>
+                  <option key={t.id || t.userId} value={t.id || t.userId}>
                     {t.name} ({t.dietaryPreference})
                   </option>
                 ))}

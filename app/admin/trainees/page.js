@@ -237,12 +237,12 @@ export default function AdminTraineesPage() {
                       <td className="py-3 px-4">
                         <select
                           value={t.assignedTrainerId || ""}
-                          onChange={(e) => handleAssignTrainer(t.userId, e.target.value)}
+                          onChange={(e) => handleAssignTrainer(t.id || t.userId, e.target.value)}
                           className="px-2 py-1 border border-zinc-300 rounded bg-white text-[11px] font-semibold text-zinc-800 focus:outline-none focus:ring-1 focus:ring-black"
                         >
                           <option value="">Choose Coach...</option>
                           {trainers.map((tr) => (
-                            <option key={tr.id} value={tr.userId}>
+                            <option key={tr.id || tr.userId} value={tr.id || tr.userId}>
                               {tr.name} ({tr.specializations?.[0] || "Coach"})
                             </option>
                           ))}
@@ -271,7 +271,7 @@ export default function AdminTraineesPage() {
                         {isSuspended ? (
                           <button
                             type="button"
-                            onClick={() => handleToggleStatus(t.userId, t.status)}
+                            onClick={() => handleToggleStatus(t.id || t.userId, t.status)}
                             className="text-[11px] font-bold px-3 py-1 rounded border border-emerald-600 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors shadow-sm"
                           >
                             Reactivate
@@ -279,7 +279,7 @@ export default function AdminTraineesPage() {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => handleToggleStatus(t.userId, t.status)}
+                            onClick={() => handleToggleStatus(t.id || t.userId, t.status)}
                             className="text-[11px] font-bold px-3 py-1 rounded border border-red-300 text-red-600 bg-red-50/50 hover:bg-red-50 transition-colors shadow-sm"
                           >
                             Suspend
@@ -475,7 +475,7 @@ export default function AdminTraineesPage() {
                     >
                       <option value="">No Coach (Unassigned)</option>
                       {trainers.map((tr) => (
-                        <option key={tr.id} value={tr.userId}>
+                        <option key={tr.id || tr.userId} value={tr.id || tr.userId}>
                           {tr.name} ({tr.specializations?.[0] || "Coach"})
                         </option>
                       ))}

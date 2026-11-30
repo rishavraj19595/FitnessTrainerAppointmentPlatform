@@ -20,17 +20,7 @@ export function GreetingText({ name, role = "trainee", className = "" }) {
         setGreeting("");
         return;
       }
-      const hour = new Date().getHours();
-      let salutation = "Good evening";
-      if (hour >= 4 && hour < 12) {
-        salutation = "Good morning";
-      } else if (hour >= 12 && hour < 17) {
-        salutation = "Good afternoon";
-      } else {
-        salutation = "Good evening";
-      }
-      const coachPrefix = role === "trainer" ? "Coach " : "";
-      setGreeting(`${salutation}, ${coachPrefix}${name}`);
+      setGreeting(formatGreeting(name, role));
     }
 
     computeGreeting();

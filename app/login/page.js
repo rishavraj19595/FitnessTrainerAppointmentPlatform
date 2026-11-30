@@ -20,6 +20,14 @@ export default function LoginPage() {
       if (urlParams.get("reason") === "session_ended") {
         toast.info("Session closed. You have been logged out as the tab/window was closed.");
       }
+      const authErr = urlParams.get("error");
+      if (authErr) {
+        if (authErr === "CredentialsSignin") {
+          toast.error("Invalid email or password. Please try again.");
+        } else {
+          toast.error(decodeURIComponent(authErr));
+        }
+      }
     }
   }, []);
 

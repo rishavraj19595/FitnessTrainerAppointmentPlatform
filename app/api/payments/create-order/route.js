@@ -13,6 +13,17 @@ export async function POST(req) {
 
     const body = await req.json();
     const { amount, planId, trainerId, type } = body;
+    const scheduledDate = body.scheduledDate || body.date;
+    const scheduledTime = body.scheduledTime || body.startTime;
+
+    if (trainerId && scheduledDate && scheduledTime) {
+      await dbService.assertSlotAvailable({
+        trainerId,
+        scheduledDate,
+        scheduledTime,
+        traineeId: session.user.id,
+      });
+    }
 
     let finalAmount = Number(amount);
     let title = "Fitness Service";
@@ -59,7 +70,7 @@ export async function POST(req) {
   } catch (error) {
     return NextResponse.json(
       { error: error.message || "Failed to initialize payment order" },
-      { status: 500 }
+      { status: error.statusCode || 500 }
     );
   }
 }

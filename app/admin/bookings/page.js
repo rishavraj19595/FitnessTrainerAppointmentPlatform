@@ -46,6 +46,7 @@ export default async function AdminBookingsPage() {
                   <th className="py-3 px-4">Trainee</th>
                   <th className="py-3 px-4">Coach</th>
                   <th className="py-3 px-4">Service</th>
+                  <th className="py-3 px-4">Progress (Days)</th>
                   <th className="py-3 px-4">Amount</th>
                   <th className="py-3 px-4">Status</th>
                 </tr>
@@ -65,6 +66,15 @@ export default async function AdminBookingsPage() {
                     <td className="py-3 px-4 text-zinc-600">
                       {b.planTitle}
                     </td>
+                    <td className="py-3 px-4 text-xs">
+                      <span className="font-bold text-black">{b.completedDays || 0}/{b.totalDays || 15}</span>{" "}
+                      <span className="text-zinc-500">({b.completionPercent || 0}%)</span>
+                      {b.status === "CANCELLED" && b.refundAmount > 0 && (
+                        <p className="text-[10px] text-red-600 font-bold">
+                          Refunded: {formatINR(b.refundAmount)}
+                        </p>
+                      )}
+                    </td>
                     <td className="py-3 px-4 font-black text-black">
                       {formatINR(b.amount)}
                     </td>
@@ -75,6 +85,8 @@ export default async function AdminBookingsPage() {
                             ? "success"
                             : b.status === "CONFIRMED"
                             ? "default"
+                            : b.status === "CANCELLED"
+                            ? "danger"
                             : "warning"
                         }
                         className="text-[10px]"

@@ -21,6 +21,7 @@ import {
   Settings,
   LogOut,
   Search,
+  MessageSquare,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ export function Sidebar({ role = "trainee" }) {
     { label: "Dashboard", href: "/trainee/dashboard", icon: LayoutDashboard },
     { label: "Find Trainers", href: "/trainee/trainers", icon: Search },
     { label: "My Bookings", href: "/trainee/bookings", icon: CalendarCheck },
+    { label: "Coach Chat & Feedback", href: "/trainee/messages", icon: MessageSquare },
     { label: "Fitness Progress", href: "/trainee/progress", icon: TrendingUp },
     { label: "Workout Tasks", href: "/trainee/workouts", icon: Dumbbell },
     { label: "Diet Chart", href: "/trainee/diet", icon: Utensils },
@@ -43,6 +45,7 @@ export function Sidebar({ role = "trainee" }) {
   const trainerLinks = [
     { label: "Dashboard", href: "/trainer/dashboard", icon: LayoutDashboard },
     { label: "My Trainees", href: "/trainer/trainees", icon: Users },
+    { label: "Chat & Updates", href: "/trainer/messages", icon: MessageSquare },
     { label: "Mark Attendance", href: "/trainer/attendance", icon: CheckSquare },
     { label: "Workout Tasks", href: "/trainer/workouts", icon: Dumbbell },
     { label: "Diet Plans", href: "/trainer/diet", icon: Utensils },

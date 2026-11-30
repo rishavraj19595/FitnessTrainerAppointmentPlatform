@@ -17,8 +17,14 @@ export async function GET(req) {
       filter.trainerId = session.user.id;
     }
 
-    const tasks = await dbService.getWorkoutTasks(filter);
-    return NextResponse.json({ tasks });
+    const [tasks, packages] = await Promise.all([
+      dbService.getWorkoutTasks(filter),
+      dbService.getWorkoutPlans({
+        ...(session.user.role === "trainee" ? { forTraineeId: session.user.id } : {}),
+        activeOnly: true,
+      }),
+    ]);
+    return NextResponse.json({ tasks, packages });
   } catch (error) {
     return NextResponse.json(
       { error: "Failed to fetch workouts" },

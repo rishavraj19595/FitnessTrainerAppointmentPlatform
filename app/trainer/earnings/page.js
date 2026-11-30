@@ -60,7 +60,7 @@ export default async function TrainerEarningsPage() {
           </h2>
           <span className="text-xs text-zinc-500">Last 4 Months Performance</span>
         </div>
-        <RevenueBarChart />
+        <RevenueBarChart data={earnings.monthlyRevenue} />
       </Card>
 
       {/* Recent Payout Transactions Table */}

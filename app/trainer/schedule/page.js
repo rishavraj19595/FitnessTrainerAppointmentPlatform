@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Clock, ShieldCheck, CheckCircle2, Calendar } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Clock, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 export default function TrainerSchedulePage() {
   const [hourlyRate, setHourlyRate] = useState(2500);
+  const [commissionPercent, setCommissionPercent] = useState(15);
   const [activeSlots, setActiveSlots] = useState([
     "06:00 AM",
     "07:00 AM",
@@ -17,6 +18,31 @@ export default function TrainerSchedulePage() {
     "06:00 PM",
     "07:00 PM",
   ]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const loadSchedule = async () => {
+      try {
+        const res = await fetch("/api/trainers/schedule");
+        if (res.ok) {
+          const data = await res.json();
+          if (data.hourlyRate) setHourlyRate(Number(data.hourlyRate));
+          if (Array.isArray(data.availableSlots) && data.availableSlots.length) {
+            setActiveSlots(data.availableSlots);
+          }
+          if (data.commissionPercent !== undefined) {
+            setCommissionPercent(Number(data.commissionPercent));
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadSchedule();
+  }, []);
 
   const allAvailableSlots = [
     "06:00 AM",
@@ -37,8 +63,26 @@ export default function TrainerSchedulePage() {
     );
   };
 
-  const handleSave = () => {
-    toast.success("Trainer schedule and consultation rates updated successfully!");
+  const handleSave = async () => {
+    if (activeSlots.length === 0) {
+      toast.error("Please keep at least one active time slot.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/trainers/schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hourlyRate, availableSlots: activeSlots }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save schedule");
+      toast.success("Trainer schedule and consultation rates saved to database!");
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -73,7 +117,7 @@ export default function TrainerSchedulePage() {
               />
             </div>
             <p className="text-[11px] text-zinc-500 pt-1">
-              Platform take-rate is 15%. You receive <strong>85% net ({new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(hourlyRate * 0.85)})</strong> deposited to your registered bank account.
+              Platform take-rate is {commissionPercent}%. You receive <strong>{100 - commissionPercent}% net ({new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(hourlyRate * ((100 - commissionPercent) / 100))})</strong> deposited to your registered bank account.
             </p>
           </div>
         </Card>
@@ -100,13 +144,13 @@ export default function TrainerSchedulePage() {
                   onClick={() => toggleSlot(slot)}
                   className={`p-3 rounded-xl border text-xs font-bold transition-all text-center flex flex-col items-center justify-center gap-1 ${
                     isSelected
-                      ? "bg-black text-white border-black shadow-sm"
-                      : "bg-white text-zinc-600 border-zinc-200 hover:border-black"
+                      ? "bg-emerald-600 text-white border-emerald-700 shadow-sm hover:bg-emerald-700"
+                      : "bg-red-50 text-red-700 border-red-300 hover:bg-red-100"
                   }`}
                 >
                   <span>{slot}</span>
-                  <span className="text-[9px] font-normal opacity-80">
-                    {isSelected ? "Available" : "Blocked"}
+                  <span className="text-[9px] font-semibold opacity-90">
+                    {isSelected ? "Available" : "Unavailable"}
                   </span>
                 </button>
               );
@@ -118,8 +162,8 @@ export default function TrainerSchedulePage() {
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               Auto conflict resolution active
             </span>
-            <Button onClick={handleSave} className="bg-black text-white hover:bg-zinc-800 text-xs font-bold h-9 px-6">
-              Save Schedule Settings
+            <Button onClick={handleSave} disabled={saving || loading} className="bg-black text-white hover:bg-zinc-800 text-xs font-bold h-9 px-6">
+              {saving ? "Saving..." : "Save Schedule Settings"}
             </Button>
           </div>
         </Card>

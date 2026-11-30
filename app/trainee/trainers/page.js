@@ -16,7 +16,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import { PaymentModal } from "@/components/forms/PaymentModal";
-import { formatINR } from "@/lib/utils";
+import { formatINR, evaluateTrainerSlots } from "@/lib/utils";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -34,7 +34,9 @@ export default function TraineeTrainersPage() {
   const [bookingDate, setBookingDate] = useState(
     new Date(Date.now() + 86400000).toISOString().split("T")[0]
   );
-  const [selectedSlot, setSelectedSlot] = useState("07:00 AM");
+  const [selectedSlot, setSelectedSlot] = useState("");
+  const [slotAvailability, setSlotAvailability] = useState([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -42,15 +44,47 @@ export default function TraineeTrainersPage() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [pendingOrder, setPendingOrder] = useState(null);
 
-  const availableSlots = [
-    "06:00 AM",
-    "07:00 AM",
-    "08:00 AM",
-    "09:00 AM",
-    "05:00 PM",
-    "06:00 PM",
-    "07:00 PM",
-  ];
+  const loadSlotAvailability = async (trainer, date) => {
+    if (!trainer || !date) return;
+    const trainerId = trainer.id || trainer.userId || trainer._id?.toString();
+    setSlotsLoading(true);
+    try {
+      const res = await fetch(
+        `/api/bookings?mode=slots&trainerId=${encodeURIComponent(trainerId)}&date=${encodeURIComponent(date)}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const evaluated = Array.isArray(data.slots)
+          ? data.slots
+          : evaluateTrainerSlots(trainer.availableSlots, data.bookedSlots || []);
+        setSlotAvailability(evaluated);
+        setSelectedSlot((prev) => {
+          const stillAvailable = evaluated.find((s) => s.slot === prev && s.available);
+          if (stillAvailable) return prev;
+          const firstAvailable = evaluated.find((s) => s.available);
+          return firstAvailable ? firstAvailable.slot : "";
+        });
+        return;
+      }
+    } catch (err) {
+      console.error("Failed to load trainer slot availability", err);
+    } finally {
+      setSlotsLoading(false);
+    }
+
+    const fallback = evaluateTrainerSlots(trainer.availableSlots, []);
+    setSlotAvailability(fallback);
+    const firstAvailable = fallback.find((s) => s.available);
+    setSelectedSlot(firstAvailable ? firstAvailable.slot : "");
+  };
+
+  useEffect(() => {
+    if (selectedTrainer && bookingDate) {
+      loadSlotAvailability(selectedTrainer, bookingDate);
+    } else {
+      setSlotAvailability([]);
+    }
+  }, [selectedTrainer, bookingDate]);
 
   const fetchTrainers = async () => {
     try {
@@ -85,22 +119,36 @@ export default function TraineeTrainersPage() {
 
   const handleProceedToPayment = async () => {
     if (!selectedTrainer) return;
+    const chosenSlot = slotAvailability.find((s) => s.slot === selectedSlot);
+    if (!selectedSlot || (slotAvailability.length > 0 && !chosenSlot?.available)) {
+      toast.error("Please select an available green time slot.");
+      return;
+    }
+
+    const trainerId = selectedTrainer.id || selectedTrainer.userId || selectedTrainer._id?.toString();
 
     setSubmitting(true);
     try {
-      // 1. Initialize Razorpay order on server
+      // 1. Verify slot availability & initialize Razorpay order on server
       const orderRes = await fetch("/api/payments/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          trainerId: selectedTrainer.userId,
-          amount: selectedTrainer.hourlyRate,
+          trainerId,
+          scheduledDate: bookingDate,
+          date: bookingDate,
+          scheduledTime: selectedSlot,
+          startTime: selectedSlot,
+          amount: selectedTrainer.hourlyRate || 2500,
           type: "CONSULTATION",
         }),
       });
 
       const orderData = await orderRes.json();
       if (!orderRes.ok) {
+        if (orderRes.status === 409) {
+          await loadSlotAvailability(selectedTrainer, bookingDate);
+        }
         throw new Error(orderData.error || "Failed to create order");
       }
 
@@ -121,17 +169,21 @@ export default function TraineeTrainersPage() {
 
   const handlePaymentSuccess = async ({ orderId, paymentId, signature }) => {
     try {
+      const trainerId = selectedTrainer.id || selectedTrainer.userId || selectedTrainer._id?.toString();
       // 2. Confirm booking on server with payment records
       const bookingRes = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          trainerId: selectedTrainer.userId,
+          trainerId,
           date: bookingDate,
+          scheduledDate: bookingDate,
           startTime: selectedSlot,
+          scheduledTime: selectedSlot,
           endTime: "08:00 AM",
-          amount: selectedTrainer.hourlyRate,
+          amount: selectedTrainer.hourlyRate || 2500,
           clientNotes: notes,
+          notes,
           razorpayOrderId: orderId,
           razorpayPaymentId: paymentId,
         }),
@@ -139,6 +191,9 @@ export default function TraineeTrainersPage() {
 
       const bookingData = await bookingRes.json();
       if (!bookingRes.ok) {
+        if (bookingRes.status === 409) {
+          await loadSlotAvailability(selectedTrainer, bookingDate);
+        }
         throw new Error(bookingData.error || "Failed to confirm booking");
       }
 
@@ -316,24 +371,63 @@ export default function TraineeTrainersPage() {
 
             {/* Slot Selection */}
             <div>
-              <label className="block font-bold text-zinc-700 mb-1">
-                Select Available Time Slot (IST)
-              </label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {availableSlots.map((slot) => (
-                  <button
-                    key={slot}
-                    type="button"
-                    onClick={() => setSelectedSlot(slot)}
-                    className={`py-2 px-2 text-center rounded-lg border font-semibold transition-all ${selectedSlot === slot
-                      ? "bg-black text-white border-black"
-                      : "bg-white text-zinc-800 border-zinc-200 hover:border-black"
-                      }`}
-                  >
-                    {slot}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <label className="block font-bold text-zinc-700">
+                  Select Time Slot (IST)
+                </label>
+                <div className="flex items-center gap-3 text-[10px] font-semibold">
+                  <span className="inline-flex items-center gap-1 text-emerald-700">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
+                    Available
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-red-700">
+                    <span className="h-2 w-2 rounded-full bg-red-500 inline-block" />
+                    Unavailable / Booked
+                  </span>
+                </div>
               </div>
+              {slotsLoading && (
+                <p className="text-[11px] text-zinc-500 mb-1.5">Checking live coach availability...</p>
+              )}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {(slotAvailability.length > 0
+                  ? slotAvailability
+                  : evaluateTrainerSlots(selectedTrainer?.availableSlots, [])
+                ).map((item) => {
+                  const isUnavailable = !item.available;
+                  const isSelected = !isUnavailable && selectedSlot === item.slot;
+                  return (
+                    <button
+                      key={item.slot}
+                      type="button"
+                      disabled={isUnavailable}
+                      onClick={() => setSelectedSlot(item.slot)}
+                      title={
+                        isUnavailable
+                          ? `${item.slot} is ${item.statusLabel.toLowerCase()} on ${bookingDate}`
+                          : `Select ${item.slot} (Available)`
+                      }
+                      className={`py-2 px-2 text-center rounded-lg border font-semibold transition-all ${
+                        isUnavailable
+                          ? "bg-red-50 text-red-700 border-red-300 cursor-not-allowed opacity-90"
+                          : isSelected
+                            ? "bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-300 shadow-sm"
+                            : "bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100 hover:border-emerald-500"
+                      }`}
+                    >
+                      <span className="block text-xs font-bold">{item.slot}</span>
+                      <span className="block text-[9px] font-semibold uppercase tracking-wide opacity-90">
+                        {isUnavailable ? item.statusLabel : isSelected ? "Selected" : "Available"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {!slotsLoading && slotAvailability.length > 0 && !selectedSlot && (
+                <p className="mt-2 p-2 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[11px] font-medium">
+                  All slots on {bookingDate} are booked or unavailable. Please pick another date or coach.
+                </p>
+              )}
             </div>
 
             {/* Notes */}
@@ -368,10 +462,10 @@ export default function TraineeTrainersPage() {
 
             <Button
               onClick={handleProceedToPayment}
-              disabled={submitting}
-              className="w-full h-10 bg-black text-white hover:bg-zinc-800 font-bold text-xs"
+              disabled={submitting || slotsLoading || !selectedSlot}
+              className="w-full h-10 bg-black text-white hover:bg-zinc-800 font-bold text-xs disabled:opacity-50"
             >
-              {submitting ? "Preparing Razorpay Order..." : "Proceed to Razorpay Checkout"}
+              {submitting ? "Preparing Razorpay Order..." : !selectedSlot ? "No Available Slots for Date" : "Proceed to Razorpay Checkout"}
             </Button>
           </div>
         </Modal>

@@ -16,10 +16,15 @@ import { formatINR } from "@/lib/utils";
 
 export function WeightProgressChart({ data }) {
   const chartData = data && data.length > 0
-    ? data.map((d) => ({
-        date: new Date(d.date).toLocaleDateString("en-IN", { month: "short", day: "numeric" }),
-        weight: d.weightKg,
-      }))
+    ? data.map((d) => {
+        const parsed = new Date(d.date || d.loggedAt || d.createdAt || Date.now());
+        return {
+          date: Number.isNaN(parsed.getTime())
+            ? "Recent"
+            : parsed.toLocaleDateString("en-IN", { month: "short", day: "numeric" }),
+          weight: d.weightKg,
+        };
+      })
     : [
         { date: "15 Oct", weight: 82.0 },
         { date: "01 Nov", weight: 80.2 },
@@ -58,14 +63,10 @@ export function WeightProgressChart({ data }) {
 }
 
 export function RevenueBarChart({ data }) {
-  const defaultData = [
-    { month: "Aug", revenue: 48000 },
-    { month: "Sep", revenue: 62000 },
-    { month: "Oct", revenue: 85000 },
-    { month: "Nov", revenue: 112000 },
-  ];
-
-  const chartData = data || defaultData;
+  const chartData =
+    Array.isArray(data) && data.length > 0
+      ? data
+      : [{ month: "Current", revenue: 0 }];
 
   return (
     <div className="h-64 w-full">
@@ -73,9 +74,12 @@ export function RevenueBarChart({ data }) {
         <BarChart data={chartData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
           <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-          <YAxis tick={{ fontSize: 11 }} />
+          <YAxis
+            tick={{ fontSize: 11 }}
+            tickFormatter={(v) => (v >= 1000 ? `₹${Math.round(v / 1000)}k` : `₹${v}`)}
+          />
           <Tooltip
-            formatter={(val) => [formatINR(val), "Gross Revenue"]}
+            formatter={(val) => [formatINR(val), "Revenue"]}
             contentStyle={{
               backgroundColor: "#18181b",
               borderRadius: "8px",
@@ -84,7 +88,7 @@ export function RevenueBarChart({ data }) {
               fontSize: "12px",
             }}
           />
-          <Bar dataKey="revenue" fill="#18181b" radius={[6, 6, 0, 0]} />
+          <Bar dataKey="revenue" fill="#18181b" radius={[6, 6, 0, 0]} maxBarSize={56} />
         </BarChart>
       </ResponsiveContainer>
     </div>

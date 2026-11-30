@@ -97,7 +97,7 @@ export default async function TraineeProgressPage() {
             <tbody className="divide-y text-zinc-700">
               {logs.map((log) => (
                 <tr key={log.id} className="hover:bg-zinc-50/50">
-                  <td className="py-3 px-4 font-semibold text-black">{formatDateIST(log.date)}</td>
+                  <td className="py-3 px-4 font-semibold text-black">{formatDateIST(log.date || log.loggedAt || log.createdAt)}</td>
                   <td className="py-3 px-4 font-black text-zinc-900">{log.weightKg} kg</td>
                   <td className="py-3 px-4">{log.waistCm ? `${log.waistCm} cm` : "—"}</td>
                   <td className="py-3 px-4">{log.chestCm ? `${log.chestCm} cm` : "—"}</td>
